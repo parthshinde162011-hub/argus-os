@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#05070d">
+  <meta name="description" content="ARGUS OS — student prototype for the PROJECT ARGUS NH-48 smart highway demo.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='25' fill='%23ff6a00'/%3E%3C/svg%3E">
+  <title>ARGUS OS — PROJECT ARGUS</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #05070d;
+      --panel: rgba(13, 17, 26, .96);
+      --panel-2: #111722;
+      --line: rgba(160, 178, 204, .14);
+      --muted: #8994a6;
+      --text: #edf2f8;
+      --orange: #ff6a00;
+      --green: #53e09a;
+      --red: #ff4d5e;
+      --top: 44px;
+      --task: 56px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--bg); color: var(--text); }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    .os { position: fixed; inset: 0; overflow: hidden; background: var(--bg); }
+    .topbar {
+      position: absolute; z-index: 20; inset: 0 0 auto; height: var(--top);
+      display: flex; align-items: center; justify-content: space-between; padding: 0 18px;
+      background: rgba(6, 8, 14, .94); border-bottom: 1px solid var(--line); backdrop-filter: blur(14px);
+      font-size: 11px; letter-spacing: .04em;
+    }
+    .brand, .top-right, .pill { display: flex; align-items: center; }
+    .brand { gap: 10px; min-width: 0; }
+    .brand-mark { color: var(--orange); font-size: 21px; line-height: 1; text-shadow: 0 0 18px #ff6a0080; }
+    .brand-name { font-weight: 850; letter-spacing: .16em; }
+    .brand-sub { color: #a4adbb; border-left: 1px solid #394150; padding-left: 10px; white-space: nowrap; }
+    .top-right { gap: 16px; }
+    .pill { gap: 7px; color: var(--green); border: 1px solid #53e09a45; border-radius: 20px; padding: 5px 10px; font-size: 10px; font-weight: 750; }
+    .dot { width: 6px; height: 6px; background: currentColor; border-radius: 50%; box-shadow: 0 0 9px currentColor; }
+    .clock { color: #c4cbd5; font-variant-numeric: tabular-nums; min-width: 62px; text-align: right; }
+    .hint-button { border: 1px solid var(--line); border-radius: 5px; background: #111722; padding: 5px 9px; color: #aeb8c8; cursor: pointer; font-size: 10px; }
+    .hint-button:hover { border-color: #ff6a0080; color: white; }
+    .desktop {
+      position: absolute; inset: var(--top) 0 var(--task);
+      overflow: hidden; isolation: isolate;
+      background:
+        radial-gradient(ellipse at 68% 32%, rgba(255, 104, 0, .13), transparent 34%),
+        linear-gradient(180deg, rgba(5, 7, 13, .12) 15%, rgba(5, 7, 13, .34) 48%, #05070df2 100%),
+        linear-gradient(105deg, #0b111c 5%, #141821 42%, #171a20 58%, #080b12 100%);
+    }
+    .desktop::before {
+      content: ""; position: absolute; inset: 42% -20% -24%; z-index: -1;
+      background:
+        linear-gradient(176deg, transparent 0 39%, rgba(255, 106, 0, .9) 39.2%, transparent 39.6%),
+        linear-gradient(184deg, transparent 0 53%, rgba(255, 255, 255, .66) 53.2%, transparent 53.55%),
+        linear-gradient(180deg, transparent 0 58%, #11141b 58%),
+        linear-gradient(90deg, transparent 0 43%, #252a32 49.5%, #30343c 50%, #181d26 58%, transparent 68%);
+      transform: perspective(350px) rotateX(27deg);
+      opacity: .56;
+    }
+    .desktop::after {
+      content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+      background: radial-gradient(ellipse at 49% 100%, transparent 0, rgba(3, 5, 9, .8) 78%);
+    }
+    .horizon-lights { position: absolute; top: 39%; left: 50%; width: 44%; height: 20%; transform: translateX(-8%); opacity: .66; pointer-events: none; }
+    .horizon-lights i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #ff8a2c; box-shadow: 0 0 12px 4px #ff6a00; }
+    .horizon-lights i:nth-child(1) { left: 11%; top: 28%; } .horizon-lights i:nth-child(2) { left: 26%; top: 42%; }
+    .horizon-lights i:nth-child(3) { left: 68%; top: 19%; } .horizon-lights i:nth-child(4) { left: 81%; top: 36%; }
+    .desktop-icons { position: absolute; top: 23px; left: 20px; display: grid; gap: 11px; }
+    .desk-icon { width: 77px; border: 0; background: transparent; padding: 9px 5px; border-radius: 8px; color: #e7ebf2; text-align: center; cursor: pointer; text-shadow: 0 2px 6px #000; }
+    .desk-icon:hover, .desk-icon:focus-visible { background: #ffffff13; outline: 1px solid #ffffff25; }
+    .desk-icon span { display: block; font-size: 25px; margin-bottom: 5px; filter: drop-shadow(0 3px 4px #000); }
+    .desk-icon small { font-size: 10px; font-weight: 650; }
+    .hero { position: absolute; left: clamp(24px, 5vw, 72px); bottom: clamp(30px, 7vh, 68px); max-width: 650px; pointer-events: none; }
+    .eyebrow { color: var(--orange); font-size: 10px; letter-spacing: .24em; font-weight: 800; }
+    .hero h1 { margin: 10px 0 9px; font-size: clamp(22px, 3.2vw, 42px); line-height: 1.08; letter-spacing: .035em; font-weight: 850; text-shadow: 0 5px 30px #000; }
+    .hero p { color: #9da8b7; font-size: 12px; margin: 0; }
+    .hero .disclaimer { margin-top: 15px; color: #e5b68f; font-size: 10px; letter-spacing: .04em; }
+    .taskbar {
+      position: absolute; z-index: 20; inset: auto 0 0; height: var(--task);
+      display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 12px;
+      background: rgba(7, 9, 15, .96); border-top: 1px solid var(--line); backdrop-filter: blur(16px);
+    }
+    .task-button { display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 13px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #aab4c2; cursor: pointer; font-size: 11px; white-space: nowrap; }
+    .task-button:hover, .task-button.active { color: white; background: #ffffff0b; border-color: #ffffff12; }
+    .task-button.active::after { content: ""; position: absolute; margin-top: 34px; width: 14px; height: 2px; background: var(--orange); border-radius: 2px; }
+    .task-button .task-emoji { font-size: 15px; }
+    .task-spacer { flex: 1; }
+    .task-status { display: flex; align-items: center; gap: 7px; font-size: 9px; color: #8d98a8; padding-right: 7px; white-space: nowrap; }
+    .task-status b { color: var(--green); font-weight: 700; }
+    .windows { position: absolute; inset: var(--top) 0 var(--task); z-index: 5; pointer-events: none; }
+    .window {
+      position: absolute; width: min(760px, calc(100vw - 32px)); height: min(560px, calc(100% - 32px));
+      left: 50%; top: 48%; transform: translate(-50%, -50%); display: none; flex-direction: column;
+      border: 1px solid #ffffff24; border-radius: 11px; overflow: hidden; pointer-events: auto;
+      background: var(--panel); box-shadow: 0 22px 80px #000a, 0 0 0 1px #0008; backdrop-filter: blur(22px);
+    }
+    .window.open { display: flex; }
+    .window.maximized { inset: 9px 12px; width: auto; height: auto; left: 0; top: 0; transform: none; }
+    .window-header { flex: 0 0 45px; display: flex; align-items: center; justify-content: space-between; padding: 0 13px 0 16px; background: #111722ed; border-bottom: 1px solid var(--line); cursor: grab; user-select: none; touch-action: none; }
+    .window-header:active { cursor: grabbing; }
+    .window-title { display: flex; align-items: center; gap: 9px; font-size: 12px; font-weight: 800; letter-spacing: .08em; }
+    .window-title i { color: var(--orange); font-size: 16px; font-style: normal; }
+    .window-controls { display: flex; gap: 6px; }
+    .window-controls button { border: 1px solid #ffffff15; width: 25px; height: 24px; border-radius: 5px; background: #ffffff08; color: #bec7d3; cursor: pointer; line-height: 1; }
+    .window-controls button:hover { color: white; background: #ffffff1a; }
+    .window-controls .close:hover { color: var(--red); }
+    .window-body { overflow: auto; flex: 1; padding: 20px; scrollbar-color: #475162 transparent; }
+    .section-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 15px; }
+    .section-heading h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+    .section-heading p { color: var(--muted); font-size: 11px; margin: 5px 0 0; }
+    .live-label { color: var(--green); display: flex; align-items: center; gap: 6px; font-size: 9px; letter-spacing: .12em; font-weight: 800; }
+    .card { border: 1px solid var(--line); background: linear-gradient(145deg, #151c28d9, #0d121bd9); border-radius: 9px; padding: 15px; }
+    .node-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+    .node-card { display: flex; align-items: center; gap: 11px; min-height: 69px; }
+    .node-icon { width: 34px; height: 34px; display: grid; place-items: center; flex: none; border-radius: 8px; background: #ff6a001b; font-size: 18px; }
+    .node-copy { min-width: 0; }
+    .node-copy strong { display: block; font-size: 11px; white-space: nowrap; }
+    .node-copy small { display: block; margin-top: 5px; color: var(--green); font-size: 9px; letter-spacing: .08em; }
+    .node-copy small::before { content: ""; display: inline-block; vertical-align: 1px; width: 5px; height: 5px; margin-right: 5px; border-radius: 50%; background: currentColor; }
+    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 12px 0; }
+    .stat-card small { color: var(--muted); display: block; font-size: 10px; }
+    .stat-card strong { display: block; margin-top: 5px; font-size: 24px; letter-spacing: -.04em; }
+    .stat-card .stat-icon { float: right; color: #ff8d38; font-size: 17px; }
+    .alert-banner { display: none; margin-bottom: 12px; border: 1px solid #ff4d5e66; border-radius: 8px; padding: 12px 14px; color: #ffd9dc; background: linear-gradient(90deg, #8d1523a8, #48141c88); font-size: 11px; font-weight: 800; letter-spacing: .03em; }
+    .alert-banner.show { display: block; animation: alertPulse 1.8s infinite alternate; }
+    @keyframes alertPulse { from { box-shadow: 0 0 0 #ff4d5e00; } to { box-shadow: 0 0 19px #ff4d5e22; } }
+    .flow { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 15px 0 3px; color: #a9b3c2; font-size: 10px; letter-spacing: .08em; }
+    .flow b { color: var(--orange); font-size: 13px; }
+    .action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
+    .btn { border: 1px solid #ffffff1a; border-radius: 6px; padding: 9px 13px; background: #1a2230; color: #dce3ed; cursor: pointer; font-size: 10px; letter-spacing: .045em; font-weight: 800; transition: .15s ease; }
+    .btn:hover { border-color: #ff6a0077; background: #222c3b; transform: translateY(-1px); }
+    .btn.primary { color: #fff; background: linear-gradient(135deg, #ff7b18, #e74b00); border-color: #ff934f; }
+    .btn.danger { color: #ffe3e5; border-color: #ff4d5e55; background: #691a25; }
+    .btn.success { color: #c8ffe2; border-color: #53e09a55; background: #123a2a; }
+    .btn:disabled { opacity: .48; cursor: not-allowed; transform: none; }
+    .lane-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .lane-card { min-height: 176px; position: relative; overflow: hidden; }
+    .lane-card h3, .card h3 { margin: 0; font-size: 14px; }
+    .lane-card p, .card p { color: var(--muted); font-size: 11px; line-height: 1.55; }
+    .lane-type { color: var(--orange); font-size: 9px; letter-spacing: .14em; font-weight: 800; }
+    .lane-count { position: absolute; right: 15px; top: 35px; color: #e7edf5; font-size: 29px; font-weight: 800; }
+    .gate-state { margin: 14px 0 4px; color: #8994a6; font-size: 10px; }
+    .gate-state.open { color: var(--green); }
+    .fine-card { margin-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .fine-card p { margin: 5px 0 0; }
+    .notice { margin-top: 12px; padding: 10px 12px; border-left: 2px solid var(--orange); background: #ff6a000d; color: #d7c2ae; font-size: 10px; line-height: 1.5; }
+    .incident-box { border: 1px solid #ff4d5e4d; background: #5a162022; border-radius: 8px; padding: 15px; margin-bottom: 12px; }
+    .incident-box strong { display: block; font-size: 11px; }
+    .incident-box span { display: block; margin-top: 7px; color: #f1a3aa; font-size: 10px; }
+    .incident-box.calm { border-color: var(--line); background: #151c28d9; }
+    .incident-box.calm span { color: var(--muted); }
+    .road-list { display: grid; gap: 8px; }
+    .road-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: #111722; }
+    .km-badge { min-width: 53px; color: #e9edf4; font-weight: 800; font-size: 11px; }
+    .road-item .road-desc { flex: 1; font-size: 11px; }
+    .severity { font-size: 9px; text-transform: uppercase; letter-spacing: .1em; font-weight: 800; }
+    .severity.high { color: var(--red); } .severity.medium { color: #ffb84d; } .severity.low { color: var(--green); }
+    .road-item.fixed { opacity: .52; }
+    .road-item.fixed .road-desc { text-decoration: line-through; }
+    .chat-shell { display: flex; flex-direction: column; height: 100%; min-height: 310px; }
+    .chat-messages { flex: 1; min-height: 160px; max-height: 290px; overflow: auto; display: flex; flex-direction: column; gap: 9px; padding: 3px 2px 12px; }
+    .message { max-width: 88%; padding: 10px 12px; border-radius: 9px; font-size: 11px; line-height: 1.5; }
+    .message.bot { align-self: flex-start; color: #d3dae4; background: #19212d; border: 1px solid var(--line); }
+    .message.user { align-self: flex-end; color: white; background: #8f3c0c; }
+    .presets { display: flex; gap: 7px; flex-wrap: wrap; margin: 5px 0 10px; }
+    .preset { border: 1px solid #ffffff1b; border-radius: 20px; background: transparent; color: #c5ceda; padding: 7px 10px; font-size: 9px; cursor: pointer; }
+    .preset:hover { color: white; border-color: #ff6a0080; }
+    .chat-form { display: flex; gap: 7px; border-top: 1px solid var(--line); padding-top: 11px; }
+    .chat-form input { min-width: 0; flex: 1; background: #090d14; border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; color: white; outline: none; font-size: 11px; }
+    .chat-form input:focus { border-color: #ff6a0099; }
+    .about-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 12px; }
+    .about-copy { line-height: 1.7; font-size: 12px; color: #c4ccd7; }
+    .about-copy strong { color: white; }
+    .hardware { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 12px; }
+    .hardware span { border: 1px solid var(--line); color: #c7d0de; background: #101722; border-radius: 5px; padding: 7px 9px; font-size: 10px; }
+    .creator-mark { min-height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; background: radial-gradient(circle at 50% 35%, #ff6a0018, transparent 65%), #101620; }
+    .creator-eye { font-size: 42px; filter: drop-shadow(0 0 14px #ff6a0070); }
+    .creator-mark strong { margin-top: 10px; font-size: 16px; }
+    .creator-mark small { margin-top: 5px; color: var(--orange); letter-spacing: .15em; font-size: 9px; }
+    .boot {
+      position: absolute; z-index: 100; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(ellipse at 50% 43%, #161b26 0, #090c13 43%, #05070d 78%);
+      transition: opacity .55s ease, visibility .55s ease;
+    }
+    .boot.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .boot-eye { font-size: clamp(62px, 10vw, 104px); line-height: 1; filter: drop-shadow(0 0 26px #ff6a005e); animation: eyePulse 2.2s ease-in-out infinite; }
+    @keyframes eyePulse { 50% { transform: scale(1.05); filter: drop-shadow(0 0 35px #ff6a00a0); } }
+    .boot h1 { margin: 12px 0 3px; font-size: clamp(27px, 5vw, 44px); letter-spacing: .19em; }
+    .boot-sub { color: #8e98a8; font-size: 10px; letter-spacing: .3em; }
+    .boot-progress { width: min(230px, 55vw); height: 2px; margin: 26px 0 24px; background: #252b36; overflow: hidden; }
+    .boot-progress::after { content: ""; display: block; height: 100%; width: 38%; background: var(--orange); box-shadow: 0 0 12px var(--orange); animation: loading 1.8s ease-in-out infinite; }
+    @keyframes loading { from { transform: translateX(-110%); } to { transform: translateX(370%); } }
+    .boot-start { padding: 13px 21px; background: linear-gradient(135deg, #ff7b18, #e74b00); color: white; border: 1px solid #ff9a5c; border-radius: 6px; font-size: 10px; letter-spacing: .15em; font-weight: 850; cursor: pointer; box-shadow: 0 8px 26px #ff6a0029; }
+    .boot-start:hover { transform: translateY(-1px); box-shadow: 0 10px 30px #ff6a0045; }
+    .boot-note { margin-top: 15px; color: #778191; font-size: 10px; }
+    .toast { position: absolute; z-index: 90; top: calc(var(--top) + 16px); left: 50%; transform: translate(-50%, -10px); opacity: 0; pointer-events: none; padding: 11px 16px; border-radius: 7px; border: 1px solid #ff6a0066; background: #171d28f2; box-shadow: 0 8px 28px #0008; color: #f4e3d7; font-size: 11px; transition: .2s ease; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    @media (max-width: 700px) {
+      :root { --task: 58px; }
+      .topbar { padding: 0 10px; }
+      .brand-sub { display: none; }
+      .top-right { gap: 7px; }
+      .pill { padding: 5px 7px; font-size: 8px; }
+      .hint-button { font-size: 0; }
+      .hint-button::after { content: "F11"; font-size: 10px; }
+      .taskbar { justify-content: flex-start; overflow-x: auto; gap: 2px; padding: 0 6px; }
+      .task-button { padding: 0 9px; font-size: 9px; gap: 5px; }
+      .task-button .task-emoji { font-size: 14px; }
+      .task-spacer, .task-status { display: none; }
+      .window { width: calc(100vw - 16px); height: calc(100% - 18px); top: 9px; left: 8px; transform: none; }
+      .window.maximized { inset: 4px; }
+      .window-body { padding: 14px; }
+      .node-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .node-card { padding: 11px; }
+      .about-grid { grid-template-columns: 1fr; }
+      .creator-mark { min-height: 160px; }
+      .hero { left: 21px; bottom: 23px; max-width: 88%; }
+      .hero h1 { font-size: 20px; }
+      .hero p { font-size: 10px; }
+      .desktop-icons { top: 12px; left: 11px; gap: 0; }
+      .desk-icon { padding: 6px 4px; }
+    }
+    @media (max-width: 420px) {
+      .lane-grid { grid-template-columns: 1fr; }
+      .lane-card { min-height: 155px; }
+      .flow { gap: 6px; font-size: 8px; }
+      .stats { gap: 6px; }
+      .stat-card { padding: 11px; }
+      .stat-card strong { font-size: 20px; }
+      .node-copy strong { font-size: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <main class="os" aria-label="ARGUS OS desktop">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">◉</span><span class="brand-name">ARGUS OS</span><span class="brand-sub">NH-48 <b>•</b> 60 KM CORRIDOR</span></div>
+      <div class="top-right"><span class="pill"><i class="dot"></i> ESP-NOW ONLINE</span><time class="clock" id="clock">--:--:--</time><button class="hint-button" type="button" title="Press F11 for True Full Screen. Press F11 again to exit.">F11 Full Screen</button></div>
+    </header>
+    <section class="desktop" id="desktop" aria-label="Desktop">
+      <div class="horizon-lights" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <nav class="desktop-icons" aria-label="Desktop shortcuts">
+        <button class="desk-icon" data-open="control"><span>📡</span><small>Control Center</small></button>
+        <button class="desk-icon" data-open="toll"><span>🛣️</span><small>Toll Plaza</small></button>
+        <button class="desk-icon" data-open="roadwatch"><span>🕳️</span><small>Roadwatch</small></button>
+        <button class="desk-icon" data-open="about"><span>👁️</span><small>About ARGUS</small></button>
+      </nav>
+      <div class="hero">
+        <div class="eyebrow">PROJECT ARGUS · ADVANCED ROADSIDE GUIDING SYSTEM</div>
+        <h1>ENGINEERING SAFER HIGHWAYS,<br>ONE CONNECTION AT A TIME.</h1>
+        <p>NH-48 Smart Highway · Accident Prevention &amp; Non-Stop Tolling</p>
+        <p class="disclaimer">STUDENT PROTOTYPE · SIMULATED 60 KM CORRIDOR · NOT A REAL EMERGENCY, DISPATCH OR PAYMENT SYSTEM</p>
+      </div>
+    </section>
+    <div class="windows" id="windows">
+      <section class="window" id="win-control" data-window="control" aria-label="Control Center">
+        <header class="window-header"><div class="window-title"><i>◈</i> CONTROL CENTER</div><div class="window-controls"><button data-max title="Maximize">□</button><button class="close" data-close title="Close">×</button></div></header>
+        <div class="window-body">
+          <div class="section-heading"><div><h2>Corridor Overview</h2><p>Live simulated status · NH-48 / 60 km</p></div><span class="live-label"><i class="dot"></i> ALL SYSTEMS ONLINE</span></div>
+          <div class="alert-banner" id="accident-banner">⚠ ACCIDENT DETECTED — KM 32, NH-48 — Lat 18.52 Lon 73.85</div>
+          <div class="node-grid">
+            <div class="card node-card"><span class="node-icon">🧠</span><div class="node-copy"><strong>Master ESP32-S3</strong><small>ONLINE · SIGNAL 98%</small></div></div>
+            <div class="card node-card"><span class="node-icon">🚗</span><div class="node-copy"><strong>Car</strong><small id="car-status">ONLINE · SIGNAL 91%</small></div></div>
+            <div class="card node-card"><span class="node-icon">🚑</span><div class="node-copy"><strong>Ambulance</strong><small id="ambulance-status">ONLINE · STANDBY</small></div></div>
+            <div class="card node-card"><span class="node-icon">📡</span><div class="node-copy"><strong>Road Pole</strong><small>ONLINE · SIGNAL 87%</small></div></div>
+            <div class="card node-card"><span class="node-icon">⚡</span><div class="node-copy"><strong>Fast Lane</strong><small>ONLINE · SIGNAL 96%</small></div></div>
+            <div class="card node-card"><span class="node-icon">💳</span><div class="node-copy"><strong>Pay Lane</strong><small>ONLINE · SIGNAL 93%</small></div></div>
+          </div>
+          <div class="stats">
+            <div class="card stat-card"><span class="stat-icon">⚠</span><small>Accidents</small><strong id="accident-count">0</strong></div>
+            <div class="card stat-card"><span class="stat-icon">↗</span><small>Tolls Cleared</small><strong id="toll-count">0</strong></div>
+            <div class="card stat-card"><span class="stat-icon">⌁</span><small>Potholes Found</small><strong id="pothole-count">3</strong></div>
+          </div>
+          <div class="action-row"><button class="btn danger" id="simulate-accident">SIMULATE ACCIDENT</button><button class="btn" id="send-ambulance">SEND AMBULANCE</button><button class="btn" id="reset-demo">RESET DEMO</button></div>
+          <div class="flow"><span>SENSE</span><b>→</b><span>LOCATE</span><b>→</b><span>COMMUNICATE</span><b>→</b><span>ACT</span></div>
+        </div>
+      </section>
+      <section class="window" id="win-toll" data-window="toll" aria-label="Toll Plaza">
+        <header class="window-header"><div class="window-title"><i>▤</i> TOLL PLAZA</div><div class="window-controls"><button data-max title="Maximize">□</button><button class="close" data-close title="Close">×</button></div></header>
+        <div class="window-body">
+          <div class="section-heading"><div><h2>Non-Stop Tolling</h2><p>RFID lane simulation · demo counters only</p></div><span class="live-label"><i class="dot"></i> LANES READY</span></div>
+          <div class="lane-grid">
+            <article class="card lane-card"><div class="lane-type">01 / FAST LANE</div><span class="lane-count" id="fast-count">0</span><h3>Fast Lane</h3><div class="gate-state" id="fast-gate">Gate CLOSED · Awaiting RFID scan</div><div class="action-row"><button class="btn primary" data-scan="fast">SCAN RFID</button></div></article>
+            <article class="card lane-card"><div class="lane-type">02 / PAY LANE</div><span class="lane-count" id="pay-count">0</span><h3>Pay Lane</h3><p>Demo toll value <strong style="color:white">₹100</strong></p><div class="gate-state" id="pay-gate">Gate CLOSED · Awaiting RFID scan</div><div class="action-row"><button class="btn primary" data-scan="pay">SCAN RFID</button></div></article>
+          </div>
+          <article class="card fine-card"><div><div class="lane-type">VIOLATION DEMO</div><h3 style="margin-top:5px">Lane violation alert</h3><p>Simulate a flagged vehicle crossing.</p></div><button class="btn danger" id="flag-violation">FLAG VIOLATION</button></article>
+          <div class="notice">Demo values only. No real payment is processed or collected.</div>
+        </div>
+      </section>
+      <section class="window" id="win-emergency" data-window="emergency" aria-label="Emergency">
+        <header class="window-header"><div class="window-title"><i>✚</i> EMERGENCY RESPONSE</div><div class="window-controls"><button data-max title="Maximize">□</button><button class="close" data-close title="Close">×</button></div></header>
+        <div class="window-body">
+          <div class="section-heading"><div><h2>Incident Console</h2><p>Simulated incident workflow</p></div><span class="live-label"><i class="dot"></i> DEMO MODE</span></div>
+          <div class="incident-box calm" id="incident-box"><strong id="incident-title">NO ACTIVE INCIDENT</strong><span id="incident-detail">Create a simulated incident to demonstrate response flow.</span></div>
+          <div class="action-row"><button class="btn primary" id="create-incident">CREATE INCIDENT</button><button class="btn" id="dispatch-ambulance">DISPATCH AMBULANCE</button><button class="btn success" id="mark-arrived">MARK ARRIVED</button></div>
+          <div class="notice">Demo only. This prototype does NOT contact real emergency services or dispatch a real ambulance.</div>
+        </div>
+      </section>
+      <section class="window" id="win-roadwatch" data-window="roadwatch" aria-label="Roadwatch">
+        <header class="window-header"><div class="window-title"><i>⌁</i> ROADWATCH</div><div class="window-controls"><button data-max title="Maximize">□</button><button class="close" data-close title="Close">×</button></div></header>
+        <div class="window-body">
+          <div class="section-heading"><div><h2>Road Surface Monitor</h2><p>Reported issues along the simulated corridor</p></div><span class="live-label"><i class="dot"></i> 3 REPORTS</span></div>
+          <div class="road-list" id="road-list">
+            <div class="road-item"><span class="km-badge">KM 18</span><span class="road-desc">Pothole detected</span><span class="severity medium">MEDIUM</span><button class="btn" data-fixed>MARK FIXED</button></div>
+            <div class="road-item"><span class="km-badge">KM 41</span><span class="road-desc">Pothole detected</span><span class="severity high">HIGH</span><button class="btn" data-fixed>MARK FIXED</button></div>
+            <div class="road-item"><span class="km-badge">KM 52</span><span class="road-desc">Pothole detected</span><span class="severity low">LOW</span><button class="btn" data-fixed>MARK FIXED</button></div>
+          </div>
+          <div class="action-row"><button class="btn primary" id="report-pothole">＋ REPORT POTHOLE</button></div>
+        </div>
+      </section>
+      <section class="window" id="win-jarvis" data-window="jarvis" aria-label="JARVIS assistant">
+        <header class="window-header"><div class="window-title"><i>✦</i> JARVIS ASSISTANT</div><div class="window-controls"><button data-max title="Maximize">□</button><button class="close" data-close title="Close">×</button></div></header>
+        <div class="window-body chat-shell">
+          <div class="section-heading"><div><h2>How can I help?</h2><p>ARGUS demo assistant · local responses only</p></div><span class="live-label"><i class="dot"></i> READY</span></div>
+          <div class="chat-messages" id="chat-messages" aria-live="polite"><div class="message bot">Hello! I'm JARVIS, your ARGUS demo assistant. Ask about accident status, ambulance, tolling, or the project creator.</div></div>
+          <div class="presets"><button class="preset" data-prompt="Accident Status">Accident Status</button><button class="preset" data-prompt="Where is Ambulance?">Where is Ambulance?</button><button class="preset" data-prompt="Open Toll">Open Toll</button></div>
+          <form class="chat-form" id="chat-form"><input id="chat-input" type="text" placeholder="Ask JARVIS..." autocomplete="off" aria-label="Message JARVIS"><button class="btn primary" type="submit">SEND</button></form>
+        </div>
+      </section>
+      <section class="window" id="win-about" data-window="about" aria-label="About ARGUS">
+        <header class="window-header"><div class="window-title"><i>◉</i> ABOUT ARGUS</div><div class="window-controls"><button data-max title="Maximize">□</button><button class="close" data-close title="Close">×</button></div></header>
+        <div class="window-body">
+          <div class="section-heading"><div><h2>PROJECT ARGUS</h2><p>Advanced Roadside Guiding System</p></div><span class="live-label">STUDENT PROTOTYPE</span></div>
+          <div class="about-grid">
+            <article class="card"><p class="about-copy">A student concept for a <strong>safer, smarter NH-48</strong>. ARGUS demonstrates how roadside nodes can share simulated vehicle, incident and road-condition signals across a <strong>60 km corridor</strong>, alongside a non-stop tolling concept.</p><p class="about-copy">Built for exhibition on <strong>21–22 Dec</strong>. All statuses, incidents and transactions in this desktop are simulated.</p><div class="lane-type">DEMO HARDWARE CONCEPT</div><div class="hardware"><span>ESP32-S3</span><span>ESP8266</span><span>MPU6050</span><span>SW-420</span><span>NEO-6M GPS</span><span>RC522 RFID</span><span>Pi 3B+</span></div></article>
+            <article class="card creator-mark"><div class="creator-eye">👁️</div><strong>Parth Shinde</strong><small>ATL LAB</small><p>Engineering safer highways,<br>one connection at a time.</p></article>
+          </div>
+          <div class="notice"><strong>Prototype disclaimer:</strong> This is a student exhibition prototype, not a real emergency, dispatch or payment system. It does not contact emergency services or process payments.</div>
+        </div>
+      </section>
+    </div>
+    <footer class="taskbar" aria-label="Taskbar">
+      <button class="task-button" data-open="control"><span class="task-emoji">📡</span>Control Center</button>
+      <button class="task-button" data-open="toll"><span class="task-emoji">🛣️</span>Toll Plaza</button>
+      <button class="task-button" data-open="emergency"><span class="task-emoji">🚨</span>Emergency</button>
+      <button class="task-button" data-open="roadwatch"><span class="task-emoji">🕳️</span>Roadwatch</button>
+      <button class="task-button" data-open="jarvis"><span class="task-emoji">✦</span>JARVIS</button>
+      <button class="task-button" data-open="about"><span class="task-emoji">👁️</span>About</button>
+      <span class="task-spacer"></span><span class="task-status"><i class="dot"></i><b>ONLINE</b> &nbsp; NH-48 / 60 KM</span>
+    </footer>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <section class="boot" id="boot" aria-label="ARGUS OS startup">
+      <div class="boot-eye">👁️</div><h1>ARGUS OS</h1><div class="boot-sub">PROJECT ARGUS · NH-48 CORRIDOR</div>
+      <div class="boot-progress" aria-hidden="true"></div>
+      <button class="boot-start" id="boot-start">CLICK TO START ARGUS OS</button>
+      <div class="boot-note">Press F11 for True Full Screen</div>
+    </section>
+  </main>
+  <script>
+    (() => {
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+      const windows = $$(".window");
+      const taskButtons = $$(".task-button");
+      let zIndex = 10;
+      let activeWindow = null;
+      let toastTimer;
+      let accidentActive = false;
+      let incidentState = "none";
+      let tollsCleared = 0;
+      let potholesFound = 3;
+
+      function showToast(message) {
+        const toast = $("#toast");
+        toast.textContent = message;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 2800);
+      }
+
+      function activate(name) {
+        const target = $(`[data-window="${name}"]`);
+        if (!target) return;
+        if (activeWindow === target && target.classList.contains("open")) {
+          target.classList.remove("open");
+          target.classList.remove("maximized");
+          activeWindow = null;
+          updateTaskbar();
+          return;
+        }
+        windows.forEach(win => win.classList.remove("open"));
+        target.classList.add("open");
+        target.style.zIndex = ++zIndex;
+        activeWindow = target;
+        updateTaskbar();
+      }
+
+      function updateTaskbar() {
+        taskButtons.forEach(button => button.classList.toggle("active", button.dataset.open === activeWindow?.dataset.window));
+      }
+
+      $$("[data-open]").forEach(button => button.addEventListener("click", () => activate(button.dataset.open)));
+      windows.forEach(win => {
+        win.addEventListener("pointerdown", () => { win.style.zIndex = ++zIndex; activeWindow = win; updateTaskbar(); });
+        $("[data-close]", win).addEventListener("click", () => {
+          win.classList.remove("open", "maximized");
+          if (activeWindow === win) activeWindow = null;
+          updateTaskbar();
+        });
+        $("[data-max]", win).addEventListener("click", () => win.classList.toggle("maximized"));
+
+        const header = $(".window-header", win);
+        let drag = null;
+        header.addEventListener("pointerdown", event => {
+          if (event.target.closest("button") || win.classList.contains("maximized")) return;
+          const rect = win.getBoundingClientRect();
+          drag = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+          header.setPointerCapture(event.pointerId);
+        });
+        header.addEventListener("pointermove", event => {
+          if (!drag) return;
+          const bounds = $("#windows").getBoundingClientRect();
+          const maxLeft = bounds.width - win.offsetWidth;
+          const maxTop = bounds.height - 65;
+          const left = Math.max(0, Math.min(maxLeft, event.clientX - bounds.left - drag.x));
+          const top = Math.max(0, Math.min(maxTop, event.clientY - bounds.top - drag.y));
+          win.style.left = `${left}px`;
+          win.style.top = `${top}px`;
+          win.style.transform = "none";
+        });
+        const endDrag = () => { drag = null; };
+        header.addEventListener("pointerup", endDrag);
+        header.addEventListener("pointercancel", endDrag);
+      });
+
+      function syncStats() {
+        $("#accident-count").textContent = accidentActive ? "1" : "0";
+        $("#toll-count").textContent = String(tollsCleared);
+        $("#pothole-count").textContent = String(potholesFound);
+      }
+
+      function triggerAccident() {
+        accidentActive = true;
+        $("#accident-banner").classList.add("show");
+        $("#car-status").textContent = "POSSIBLE COLLISION";
+        $("#car-status").style.color = "var(--red)";
+        $("#ambulance-status").textContent = "EN ROUTE · ETA 4 MIN";
+        $("#ambulance-status").style.color = "var(--orange)";
+        setIncident("active", "SIMULATED INCIDENT · KM 32, NH-48", "Lat 18.52 · Lon 73.85 · Ambulance EN ROUTE · ETA 4 min");
+        syncStats();
+        showToast("Demo accident simulated at KM 32.");
+      }
+
+      function setIncident(state, title, detail) {
+        incidentState = state;
+        const box = $("#incident-box");
+        box.classList.toggle("calm", state === "none" || state === "arrived");
+        $("#incident-title").textContent = title;
+        $("#incident-detail").textContent = detail;
+      }
+
+      $("#simulate-accident").addEventListener("click", triggerAccident);
+      $("#send-ambulance").addEventListener("click", () => {
+        if (!accidentActive) {
+          setIncident("active", "SIMULATED DISPATCH", "Ambulance en route · ETA 4 min · Demo only");
+          $("#ambulance-status").textContent = "EN ROUTE · ETA 4 MIN";
+          $("#ambulance-status").style.color = "var(--orange)";
+          showToast("Demo ambulance marked en route.");
+        } else showToast("Demo ambulance already en route · ETA 4 min.");
+      });
+      $("#reset-demo").addEventListener("click", () => {
+        accidentActive = false;
+        tollsCleared = 0;
+        potholesFound = 3;
+        $("#accident-banner").classList.remove("show");
+        $("#car-status").textContent = "ONLINE · SIGNAL 91%";
+        $("#car-status").style.color = "";
+        $("#ambulance-status").textContent = "ONLINE · STANDBY";
+        $("#ambulance-status").style.color = "";
+        $("#fast-count").textContent = "0";
+        $("#pay-count").textContent = "0";
+        ["fast", "pay"].forEach(type => {
+          const gate = $(`#${type}-gate`);
+          gate.textContent = "Gate CLOSED · Awaiting RFID scan";
+          gate.classList.remove("open");
+        });
+        $("#road-list").innerHTML = '<div class="road-item"><span class="km-badge">KM 18</span><span class="road-desc">Pothole detected</span><span class="severity medium">MEDIUM</span><button class="btn" data-fixed>MARK FIXED</button></div><div class="road-item"><span class="km-badge">KM 41</span><span class="road-desc">Pothole detected</span><span class="severity high">HIGH</span><button class="btn" data-fixed>MARK FIXED</button></div><div class="road-item"><span class="km-badge">KM 52</span><span class="road-desc">Pothole detected</span><span class="severity low">LOW</span><button class="btn" data-fixed>MARK FIXED</button></div>';
+        setIncident("none", "NO ACTIVE INCIDENT", "Create a simulated incident to demonstrate response flow.");
+        syncStats();
+        showToast("Demo state reset.");
+      });
+      $("#create-incident").addEventListener("click", () => {
+        setIncident("active", "SIMULATED INCIDENT CREATED", "Location: KM 32, NH-48 · Lat 18.52 · Lon 73.85");
+        showToast("Demo incident created.");
+      });
+      $("#dispatch-ambulance").addEventListener("click", () => {
+        setIncident("active", "AMBULANCE EN ROUTE", "Simulated dispatch · ETA 4 min · KM 32, NH-48");
+        $("#ambulance-status").textContent = "EN ROUTE · ETA 4 MIN";
+        $("#ambulance-status").style.color = "var(--orange)";
+        showToast("Demo dispatch started · no real services contacted.");
+      });
+      $("#mark-arrived").addEventListener("click", () => {
+        setIncident("arrived", "AMBULANCE MARKED ARRIVED", "Simulated arrival recorded at KM 32, NH-48.");
+        $("#ambulance-status").textContent = "ARRIVED · DEMO";
+        $("#ambulance-status").style.color = "var(--green)";
+        showToast("Demo arrival recorded.");
+      });
+
+      $$("[data-scan]").forEach(button => button.addEventListener("click", () => {
+        const type = button.dataset.scan;
+        const count = $(`#${type}-count`);
+        count.textContent = String(Number(count.textContent) + 1);
+        const gate = $(`#${type}-gate`);
+        gate.textContent = "Gate OPEN · RFID scan accepted";
+        gate.classList.add("open");
+        tollsCleared += 1;
+        syncStats();
+        showToast(`${type === "fast" ? "Fast" : "Pay"} lane · Gate OPEN (demo).`);
+        setTimeout(() => {
+          gate.textContent = "Gate CLOSED · Ready for next vehicle";
+          gate.classList.remove("open");
+        }, 2400);
+      }));
+      $("#flag-violation").addEventListener("click", () => showToast("DEMO VIOLATION · ₹1,000 fine · No payment collected."));
+
+      $("#report-pothole").addEventListener("click", () => {
+        const list = $("#road-list");
+        const km = Math.floor(Math.random() * 59) + 1;
+        const levels = ["LOW", "MEDIUM", "HIGH"];
+        const level = levels[Math.floor(Math.random() * levels.length)];
+        const item = document.createElement("div");
+        item.className = "road-item";
+        item.innerHTML = `<span class="km-badge">KM ${km}</span><span class="road-desc">Pothole detected</span><span class="severity ${level.toLowerCase()}">${level}</span><button class="btn" data-fixed>MARK FIXED</button>`;
+        list.append(item);
+        potholesFound += 1;
+        syncStats();
+        showToast(`Pothole demo report added · KM ${km}.`);
+      });
+      $("#road-list").addEventListener("click", event => {
+        const button = event.target.closest("[data-fixed]");
+        if (!button) return;
+        const item = button.closest(".road-item");
+        if (item.classList.contains("fixed")) return;
+        item.classList.add("fixed");
+        button.textContent = "FIXED";
+        button.disabled = true;
+        showToast(`${$(".km-badge", item).textContent} marked fixed (demo).`);
+      });
+
+      const chatMessages = $("#chat-messages");
+      function addMessage(text, type) {
+        const message = document.createElement("div");
+        message.className = `message ${type}`;
+        message.textContent = text;
+        chatMessages.append(message);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+      function respond(prompt) {
+        const text = prompt.trim();
+        if (!text) return;
+        addMessage(text, "user");
+        const lower = text.toLowerCase();
+        let reply;
+        if (lower.includes("toll")) {
+          reply = "Opening the Toll Plaza demo. RFID scans and ₹100 / ₹1,000 values are simulated only.";
+          setTimeout(() => activate("toll"), 180);
+        } else if (lower.includes("ambulance")) {
+          reply = accidentActive ? "Ambulance is EN ROUTE to KM 32, NH-48. Demo ETA: 4 minutes." : "Ambulance is on STANDBY. No simulated incident is currently active.";
+        } else if (lower.includes("accident") || lower.includes("status")) {
+          reply = accidentActive ? "A simulated accident is active at KM 32, NH-48 (Lat 18.52, Lon 73.85). Ambulance en route, ETA 4 minutes." : "No simulated accident detected. All corridor nodes are online.";
+        } else if (lower.includes("parth") || lower.includes("creator") || lower.includes("who made")) {
+          reply = "PROJECT ARGUS was created by Parth Shinde at ATL Lab. It's a student prototype for the NH-48 smart highway concept.";
+        } else {
+          reply = "I can help with accident status, ambulance location, toll plaza, or the PROJECT ARGUS creator. Try one of the quick prompts.";
+        }
+        setTimeout(() => addMessage(reply, "bot"), 220);
+      }
+      $("#chat-form").addEventListener("submit", event => {
+        event.preventDefault();
+        const input = $("#chat-input");
+        respond(input.value);
+        input.value = "";
+      });
+      $$(".preset").forEach(button => button.addEventListener("click", () => respond(button.dataset.prompt)));
+
+      $("#boot-start").addEventListener("click", () => {
+        $("#boot").classList.add("hidden");
+        activate("control");
+      });
+      $(".hint-button").addEventListener("click", () => showToast("Press F11 for True Full Screen · Press F11 again to exit."));
+      function updateClock() {
+        $("#clock").textContent = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(new Date());
+      }
+      updateClock();
+      setInterval(updateClock, 1000);
+      syncStats();
+    })();
+  </script>
+</body>
+</html>
